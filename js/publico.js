@@ -480,4 +480,5 @@ if (idACancelar) {
 } else {
   mostrarVista('calendario');
   renderizarCalendario();
+  aplicarPreciosGuardados(db);
 }

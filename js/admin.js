@@ -54,26 +54,31 @@ const elTabAgenda = document.getElementById('tab-agenda');
 const elTabHoy = document.getElementById('tab-hoy');
 const elTabPagos = document.getElementById('tab-pagos');
 const elTabGanancias = document.getElementById('tab-ganancias');
+const elTabAjustes = document.getElementById('tab-ajustes');
 const elVistaAgenda = document.getElementById('vista-agenda');
 const elVistaHoy = document.getElementById('vista-hoy');
 const elVistaPagos = document.getElementById('vista-pagos');
 const elVistaGanancias = document.getElementById('vista-ganancias');
+const elVistaAjustes = document.getElementById('vista-ajustes');
 
 function mostrarTab(nombre) {
   elTabAgenda.classList.toggle('activa', nombre === 'agenda');
   elTabHoy.classList.toggle('activa', nombre === 'hoy');
   elTabPagos.classList.toggle('activa', nombre === 'pagos');
   elTabGanancias.classList.toggle('activa', nombre === 'ganancias');
+  elTabAjustes.classList.toggle('activa', nombre === 'ajustes');
   elVistaAgenda.classList.toggle('oculto', nombre !== 'agenda');
   elVistaHoy.classList.toggle('oculto', nombre !== 'hoy');
   elVistaPagos.classList.toggle('oculto', nombre !== 'pagos');
   elVistaGanancias.classList.toggle('oculto', nombre !== 'ganancias');
+  elVistaAjustes.classList.toggle('oculto', nombre !== 'ajustes');
 }
 
 elTabAgenda.addEventListener('click', () => mostrarTab('agenda'));
 elTabHoy.addEventListener('click', () => { mostrarTab('hoy'); renderizarHoy(); });
 elTabPagos.addEventListener('click', () => { mostrarTab('pagos'); renderizarPagos(); });
 elTabGanancias.addEventListener('click', () => { mostrarTab('ganancias'); renderizarGanancias(); });
+elTabAjustes.addEventListener('click', () => { mostrarTab('ajustes'); renderizarAjustes(); });
 
 // ------------------------------------------------------------------
 // AGENDA
@@ -527,6 +532,155 @@ async function renderizarGanancias() {
       <div class="fila-ganancia"><span>${x.nombre}</span><span>${plata(x.cobrado)}</span></div>
       <div class="barra"><div class="barra-relleno" style="width:${Math.round(x.cobrado / maximo * 100)}%"></div></div>
     </div>`).join('');
+}
+
+// ------------------------------------------------------------------
+// PRECIOS Y BLOQUEOS
+// ------------------------------------------------------------------
+function mensajeEn(el, texto, esError) {
+  el.textContent = texto;
+  el.classList.toggle('mensaje-ok', !esError);
+  el.classList.remove('oculto');
+}
+
+async function renderizarAjustes() {
+  await aplicarPreciosGuardados(db);
+  pintarFormPrecios();
+  renderizarBloqueos();
+}
+
+function pintarFormPrecios() {
+  const form = document.getElementById('form-precios');
+  form.innerHTML = SERVICIOS.map(s => `
+    <div class="fila-precio">
+      <label for="precio-${s.id}">${s.nombre}</label>
+      <div class="campo-precio">
+        <span aria-hidden="true">$</span>
+        <input type="number" id="precio-${s.id}" data-servicio="${s.id}" inputmode="numeric" min="0" step="500" value="${s.precio}">
+      </div>
+    </div>`).join('') + `
+    <button class="pago-confirmar" type="submit" id="btn-guardar-precios">Guardar precios</button>
+    <p class="mensaje-error oculto" id="msg-precios" role="status"></p>`;
+}
+
+document.getElementById('form-precios').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const msg = document.getElementById('msg-precios');
+  const btn = document.getElementById('btn-guardar-precios');
+  const precios = {};
+  for (const input of form.querySelectorAll('input[data-servicio]')) {
+    const valor = Number(input.value);
+    if (input.value === '' || !Number.isFinite(valor) || valor < 0) {
+      mensajeEn(msg, 'Revisá los precios: hay uno vacío o con un número que no vale.', true);
+      input.focus();
+      return;
+    }
+    precios[input.dataset.servicio] = Math.round(valor);
+  }
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+  try {
+    await db.collection('configDecorNails').doc('precios').set({
+      precios,
+      actualizadoEn: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    SERVICIOS.forEach(s => { s.precio = precios[s.id]; });
+    mensajeEn(msg, 'Precios guardados. Las clientas ya ven los nuevos.', false);
+  } catch (err) {
+    mensajeEn(msg, 'No se pudieron guardar. Revisá la conexión y probá de nuevo.', true);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Guardar precios';
+});
+
+document.getElementById('form-bloquear-dias').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg-bloqueo');
+  const btn = document.getElementById('btn-bloquear-dias');
+  const desdeStr = document.getElementById('bloqueo-desde').value;
+  const hastaStr = document.getElementById('bloqueo-hasta').value || desdeStr;
+  const motivo = document.getElementById('bloqueo-motivo').value.trim() || 'No atiendo';
+  if (!desdeStr) { mensajeEn(msg, 'Elegí el día desde.', true); return; }
+  if (hastaStr < desdeStr) { mensajeEn(msg, 'El día hasta tiene que ser igual o posterior al día desde.', true); return; }
+  const desde = fechaDesdeInput(desdeStr);
+  const hasta = fechaDesdeInput(hastaStr);
+  if ((hasta - desde) / 86400000 > 92) { mensajeEn(msg, 'Bloqueá de a 3 meses como máximo.', true); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Bloqueando…';
+  try {
+    let dias = 0, ocupadas = 0;
+    const batch = db.batch();
+    for (let d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) {
+      if (!HORARIO.diasHabiles.includes(d.getDay())) continue;
+      const fechaStr = formatoFecha(d);
+      const estado = await traerEstadoDiaCompleto(fechaStr);
+      dias += 1;
+      horasDelDia().forEach(h => {
+        if (!estado[h]) batch.set(db.collection('franjasDecorNails').doc(idFranja(fechaStr, h)), { tipo: 'bloqueo', motivo });
+        else if (estado[h].tipo === 'turno') ocupadas += 1;
+      });
+    }
+    await batch.commit();
+    mensajeEn(msg, dias === 0
+      ? 'En esas fechas no hay días de atención.'
+      : `Listo: ${dias === 1 ? '1 día bloqueado' : dias + ' días bloqueados'}.${ocupadas ? ` ${ocupadas === 1 ? '1 hora ya tenía turno y quedó' : ocupadas + ' horas ya tenían turno y quedaron'} igual.` : ''}`, false);
+    renderizarBloqueos();
+  } catch (err) {
+    mensajeEn(msg, 'No se pudo bloquear. Revisá la conexión y probá de nuevo.', true);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Bloquear';
+});
+
+async function renderizarBloqueos() {
+  const el = document.getElementById('lista-bloqueos');
+  el.innerHTML = '<p style="color:var(--carbon-suave);font-size:14px;">Cargando…</p>';
+  const hoyStr = formatoFecha(new Date());
+  const porDia = {};
+  try {
+    const snap = await db.collection('franjasDecorNails').where('tipo', '==', 'bloqueo').get();
+    snap.forEach(doc => {
+      const [fecha, hora] = doc.id.split('_');
+      if (fecha < hoyStr) return;
+      if (!porDia[fecha]) porDia[fecha] = { horas: [], motivo: doc.data().motivo || '', refs: [] };
+      porDia[fecha].horas.push(Number(hora));
+      porDia[fecha].refs.push(doc.ref);
+    });
+  } catch (err) {
+    el.innerHTML = '<div class="vacio-admin">No se pudieron cargar los bloqueos.</div>';
+    return;
+  }
+  const fechas = Object.keys(porDia).sort();
+  if (fechas.length === 0) {
+    el.innerHTML = '<div class="vacio-admin">No hay días ni horas bloqueados de hoy en adelante.</div>';
+    return;
+  }
+  const total = horasDelDia().length;
+  el.innerHTML = '';
+  fechas.forEach(fecha => {
+    const b = porDia[fecha];
+    b.horas.sort((x, y) => x - y);
+    const d = fechaDesdeInput(fecha);
+    const cuando = b.horas.length >= total ? 'Todo el día' : b.horas.map(h => `${String(h).padStart(2, '0')}:00`).join(', ');
+    const div = document.createElement('div');
+    div.className = 'fila-bloqueo';
+    div.innerHTML = `
+      <div>
+        <strong>${DIAS_SEMANA[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}</strong>
+        <span>${cuando}${b.motivo ? ' · ' + b.motivo : ''}</span>
+      </div>
+      <button type="button" class="pago-deshacer">Desbloquear</button>`;
+    div.querySelector('button').addEventListener('click', async () => {
+      if (!confirm('¿Desbloquear este día? Las clientas van a poder reservar esas horas.')) return;
+      const batch = db.batch();
+      b.refs.forEach(r => batch.delete(r));
+      await batch.commit();
+      renderizarBloqueos();
+    });
+    el.appendChild(div);
+  });
 }
 
 // ------------------------------------------------------------------

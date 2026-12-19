@@ -37,8 +37,10 @@ const HORARIO = {
 // ------------------------------------------------------------------
 // Servicios: precio y cuántas franjas de 1 hora ocupa cada uno.
 // La mayoría entra en 1 hora; las esculpidas, al llevar más trabajo,
-// ocupan 2 horas seguidas. Si algún tiempo no es el real, se ajusta acá
-// nomás (es el único lugar donde están escritos).
+// ocupan 2 horas seguidas. Si algún tiempo no es el real, se ajusta acá.
+// Los precios de acá son los de base: Magali los cambia desde el panel
+// (pestaña Ajustes) y se guardan en configDecorNails/precios, que pisa
+// estos valores al abrir cualquier página.
 // ------------------------------------------------------------------
 const SERVICIOS = [
   { id: 'semi-liso', nombre: 'Semipermanente liso', precio: 18000, franjas: 1 },
@@ -52,6 +54,20 @@ const SERVICIOS = [
   { id: 'retirado', nombre: 'Retirado', precio: 4000, franjas: 1 },
   { id: 'retirado-otro', nombre: 'Retirado de otro salón', precio: 5000, franjas: 1 },
 ];
+
+// Trae los precios que Magali guardó desde el panel. Si no hay o falla la
+// conexión, quedan los de arriba.
+async function aplicarPreciosGuardados(db) {
+  try {
+    const snap = await db.collection('configDecorNails').doc('precios').get();
+    const precios = snap.exists ? (snap.data().precios || {}) : {};
+    SERVICIOS.forEach(s => {
+      if (typeof precios[s.id] === 'number' && precios[s.id] >= 0) s.precio = precios[s.id];
+    });
+  } catch (e) {
+    // sin conexión: se usan los precios de base
+  }
+}
 
 (function aplicarMarca() {
   document.title = `${MARCA.nombreCompleto} — Reservar turno`;

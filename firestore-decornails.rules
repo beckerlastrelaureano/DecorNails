@@ -86,7 +86,15 @@
         || !existsAfter(rutaFranjaDN(resource.data.fecha + '_' + string(resource.data.horaInicio)));
     }
 
-    // Registro de los días que bloqueó Magali.
+    // Precios de los servicios: los lee la página de reservas, los cambia Magali.
+    match /configDecorNails/{doc} {
+      allow read: if true;
+      allow write: if esMagali()
+        && request.resource.data.keys().hasOnly(['precios', 'actualizadoEn'])
+        && request.resource.data.precios is map;
+    }
+
+        // Registro de los días que bloqueó Magali.
     match /bloqueosDecorNails/{bloqueo} {
       allow read, write: if esMagali();
     }

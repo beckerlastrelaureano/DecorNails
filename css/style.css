@@ -528,7 +528,8 @@ a { color: var(--carbon); }
    Panel admin
    --------------------------------------------------------------------- */
 .tabs-admin {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -724,3 +725,72 @@ a { color: var(--carbon); }
 @media (min-width: 640px) {
   .contenedor { padding-top: 30px; }
 }
+
+/* Precios y bloqueos */
+.subtitulo-admin.primero { margin-top: 4px; }
+
+.lista-precios { margin-top: 12px; }
+
+.fila-precio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.fila-precio label { font-size: 15px; flex: 1; }
+
+.campo-precio {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 120px;
+}
+
+.campo-precio input,
+.form-bloqueo input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--blanco);
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--carbon);
+}
+
+.lista-precios .pago-confirmar,
+.form-bloqueo .pago-confirmar { margin-top: 14px; }
+
+.form-bloqueo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.form-bloqueo label { font-size: 14px; margin-top: 6px; }
+
+.fila-bloqueo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.fila-bloqueo strong { display: block; font-size: 15px; }
+.fila-bloqueo span { font-size: 14px; color: var(--carbon-suave); }
+
+.mensaje-error.mensaje-ok {
+  background: var(--beige-suave);
+  border-color: var(--carbon-suave);
+  color: var(--carbon);
+}
+

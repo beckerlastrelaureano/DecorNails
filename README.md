@@ -10,6 +10,9 @@ App de reserva de turnos para Decor Nails (Magali Ampudia). Páginas:
   Cada turno tiene un botón "Confirmar pago", que guarda `pagado` y
   `pagadoEn`. Ganancias suma lo cobrado por mes (según el día del turno),
   por servicio, y muestra los últimos 6 meses.
+  En "Precios y bloqueos" cambia los precios (se guardan en
+  `configDecorNails/precios` y pisan los de `js/marca.js`), bloquea días
+  sueltos o de corrido y ve y desbloquea lo bloqueado de hoy en adelante.
 
 ## Antes de subir esto a producción
 

@@ -39,9 +39,10 @@
   <a class="enlace-salir" id="btn-salir">Salir ↦</a>
   <div class="tabs-admin">
     <button class="tab-admin activa" id="tab-agenda" type="button">Agenda</button>
-    <button class="tab-admin" id="tab-hoy" type="button">Turnos de hoy</button>
+    <button class="tab-admin" id="tab-hoy" type="button">Hoy</button>
     <button class="tab-admin" id="tab-pagos" type="button">Pagos</button>
     <button class="tab-admin" id="tab-ganancias" type="button">Ganancias</button>
+    <button class="tab-admin" id="tab-ajustes" type="button">Precios y bloqueos</button>
   </div>
 
   <!-- AGENDA -->
@@ -80,6 +81,30 @@
     <h2 class="dia-titulo" id="pagos-titulo"></h2>
     <div id="lista-pagos"></div>
     <div id="resumen-pagos"></div>
+  </section>
+
+  <!-- PRECIOS Y BLOQUEOS -->
+  <section id="vista-ajustes" class="oculto">
+    <h2 class="subtitulo-admin primero">Precios de los servicios</h2>
+    <p class="nota-ganancias">Las clientas ven el precio nuevo apenas tocás Guardar. Los turnos ya reservados mantienen su precio.</p>
+    <form id="form-precios" class="lista-precios" novalidate></form>
+
+    <h2 class="subtitulo-admin">Bloquear días</h2>
+    <p class="nota-ganancias">Para vacaciones, feriados o días que no atendés. Las horas que ya tienen turno quedan igual.</p>
+    <form id="form-bloquear-dias" class="form-bloqueo" novalidate>
+      <label for="bloqueo-desde">Desde</label>
+      <input type="date" id="bloqueo-desde" required>
+      <label for="bloqueo-hasta">Hasta (si es un solo día, dejalo vacío)</label>
+      <input type="date" id="bloqueo-hasta">
+      <label for="bloqueo-motivo">Motivo</label>
+      <input type="text" id="bloqueo-motivo" maxlength="40" value="No atiendo">
+      <button class="pago-confirmar" type="submit" id="btn-bloquear-dias">Bloquear</button>
+      <p class="mensaje-error oculto" id="msg-bloqueo" role="status"></p>
+    </form>
+
+    <h2 class="subtitulo-admin">Días y horas bloqueados</h2>
+    <p class="nota-ganancias">Para bloquear una sola hora, entrá a Agenda y elegí el día.</p>
+    <div id="lista-bloqueos"></div>
   </section>
 
   <!-- GANANCIAS POR MES -->
