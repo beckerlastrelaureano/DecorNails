@@ -1,7 +1,9 @@
 /**
  * admin.js — Panel privado de Decor Nails (Agenda + Turnos de hoy)
  * -----------------------------------------------------------------------
- * No tiene login: es un link que solo Magali conoce. Acá puede ver el
+ * Magali entra con email y contraseña (Firebase Authentication). Las
+ * reglas de Firestore solo le dejan a su cuenta leer los turnos con
+ * nombre y WhatsApp, marcar pagos y bloquear horas. Acá puede ver el
  * detalle completo de cada turno (nombre, WhatsApp, servicio), cancelar
  * turnos, y bloquear/desbloquear una hora puntual o el día completo
  * (feriado, ausencia, etc).
@@ -13,6 +15,7 @@
 
 firebase.initializeApp(FIREBASE_CONFIG);
 const db = firebase.firestore();
+const auth = firebase.auth();
 
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -50,22 +53,27 @@ function normalizarWhatsappAR(numeroCrudo) {
 const elTabAgenda = document.getElementById('tab-agenda');
 const elTabHoy = document.getElementById('tab-hoy');
 const elTabPagos = document.getElementById('tab-pagos');
+const elTabGanancias = document.getElementById('tab-ganancias');
 const elVistaAgenda = document.getElementById('vista-agenda');
 const elVistaHoy = document.getElementById('vista-hoy');
 const elVistaPagos = document.getElementById('vista-pagos');
+const elVistaGanancias = document.getElementById('vista-ganancias');
 
 function mostrarTab(nombre) {
   elTabAgenda.classList.toggle('activa', nombre === 'agenda');
   elTabHoy.classList.toggle('activa', nombre === 'hoy');
   elTabPagos.classList.toggle('activa', nombre === 'pagos');
+  elTabGanancias.classList.toggle('activa', nombre === 'ganancias');
   elVistaAgenda.classList.toggle('oculto', nombre !== 'agenda');
   elVistaHoy.classList.toggle('oculto', nombre !== 'hoy');
   elVistaPagos.classList.toggle('oculto', nombre !== 'pagos');
+  elVistaGanancias.classList.toggle('oculto', nombre !== 'ganancias');
 }
 
 elTabAgenda.addEventListener('click', () => mostrarTab('agenda'));
 elTabHoy.addEventListener('click', () => { mostrarTab('hoy'); renderizarHoy(); });
 elTabPagos.addEventListener('click', () => { mostrarTab('pagos'); renderizarPagos(); });
+elTabGanancias.addEventListener('click', () => { mostrarTab('ganancias'); renderizarGanancias(); });
 
 // ------------------------------------------------------------------
 // AGENDA
@@ -268,8 +276,47 @@ async function cancelarTurno(fechaStr, turnoId) {
 // ------------------------------------------------------------------
 // TURNOS DE HOY
 // ------------------------------------------------------------------
+// Guarda si el turno está pagado y cuándo se confirmó el pago.
 async function marcarPago(turnoId, pagado) {
-  await db.collection('turnosDecorNails').doc(turnoId).update({ pagado });
+  await db.collection('turnosDecorNails').doc(turnoId).update({
+    pagado,
+    pagadoEn: pagado ? firebase.firestore.FieldValue.serverTimestamp() : null,
+  });
+}
+
+function textoPagadoEn(t) {
+  if (!t.pagadoEn || !t.pagadoEn.toDate) return '';
+  const d = t.pagadoEn.toDate();
+  return ` el ${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+// Conecta "Confirmar pago" y "Deshacer" de una tarjeta de turno.
+function conectarBotonesPago(div, t, alTerminar) {
+  const btnConfirmar = div.querySelector('[data-confirmar]');
+  if (btnConfirmar) {
+    btnConfirmar.addEventListener('click', async () => {
+      btnConfirmar.disabled = true;
+      btnConfirmar.textContent = 'Guardando…';
+      try {
+        await marcarPago(t.id, true);
+      } catch (e) {
+        alert('No se pudo guardar el pago. Revisá la conexión y probá de nuevo.');
+      }
+      alTerminar();
+    });
+  }
+  const btnDeshacer = div.querySelector('[data-deshacer]');
+  if (btnDeshacer) {
+    btnDeshacer.addEventListener('click', async () => {
+      if (!confirm('¿Marcar este turno como no pagado?')) return;
+      try {
+        await marcarPago(t.id, false);
+      } catch (e) {
+        alert('No se pudo guardar. Revisá la conexión y probá de nuevo.');
+      }
+      alTerminar();
+    });
+  }
 }
 
 function tarjetaTurnoHTML(t) {
@@ -280,10 +327,12 @@ function tarjetaTurnoHTML(t) {
     </div>
     <div class="servicio">${t.servicio}</div>
     <div class="cliente">${t.clienteNombre}</div>
-    <label class="check-cobrado">
-      <input type="checkbox" data-pagado="${t.id}" ${t.pagado ? 'checked' : ''}>
-      Cobrado
-    </label>
+    <div class="estado-pago">
+      ${t.pagado
+        ? `<span class="pago-ok">Pagado${textoPagadoEn(t)}</span>
+           <button type="button" class="pago-deshacer" data-deshacer="${t.id}">Deshacer</button>`
+        : `<button type="button" class="pago-confirmar" data-confirmar="${t.id}">Confirmar pago</button>`}
+    </div>
     <div class="acciones">
       <a href="https://wa.me/${normalizarWhatsappAR(t.clienteWhatsapp)}" target="_blank" rel="noopener">WhatsApp</a>
       <button type="button" data-cancelar="${t.id}">Cancelar</button>
@@ -318,7 +367,7 @@ async function renderizarHoy() {
     div.className = 'tarjeta-turno';
     div.innerHTML = tarjetaTurnoHTML(t);
     div.querySelector('button[data-cancelar]').addEventListener('click', () => cancelarTurno(fechaStr, t.id).then(renderizarHoy));
-    div.querySelector('input[data-pagado]').addEventListener('change', (e) => marcarPago(t.id, e.target.checked));
+    conectarBotonesPago(div, t, renderizarHoy);
     elLista.appendChild(div);
   });
 
@@ -376,7 +425,7 @@ async function renderizarPagos() {
     div.className = 'tarjeta-turno';
     div.innerHTML = tarjetaTurnoHTML(t);
     div.querySelector('button[data-cancelar]').addEventListener('click', () => cancelarTurno(fechaStr, t.id).then(renderizarPagos));
-    div.querySelector('input[data-pagado]').addEventListener('change', (e) => marcarPago(t.id, e.target.checked).then(renderizarPagos));
+    conectarBotonesPago(div, t, renderizarPagos);
     elLista.appendChild(div);
   });
 
@@ -387,40 +436,191 @@ async function renderizarPagos() {
 }
 
 // ------------------------------------------------------------------
-// Portón de acceso (DNI)
+// GANANCIAS POR MES (suma los turnos del mes según el día del turno)
 // ------------------------------------------------------------------
-const CLAVE_SESION = 'decorNailsAdminOk';
+let mesGanancias = new Date();
+mesGanancias.setDate(1);
+
+function plata(n) { return `$${n.toLocaleString('es-AR')}`; }
+function claveMes(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
+function nombreMes(y, m) {
+  const n = MESES[m];
+  return `${n.charAt(0).toUpperCase()}${n.slice(1)} ${y}`;
+}
+
+document.getElementById('btn-mes-anterior').addEventListener('click', () => {
+  mesGanancias = new Date(mesGanancias.getFullYear(), mesGanancias.getMonth() - 1, 1);
+  renderizarGanancias();
+});
+document.getElementById('btn-mes-siguiente').addEventListener('click', () => {
+  mesGanancias = new Date(mesGanancias.getFullYear(), mesGanancias.getMonth() + 1, 1);
+  renderizarGanancias();
+});
+
+async function renderizarGanancias() {
+  const y = mesGanancias.getFullYear();
+  const m = mesGanancias.getMonth();
+  document.getElementById('ganancias-titulo').textContent = nombreMes(y, m);
+
+  const elResumen = document.getElementById('resumen-mes');
+  const elServicios = document.getElementById('ganancias-servicios');
+  const elHistorial = document.getElementById('ganancias-historial');
+  elResumen.innerHTML = '<p style="color:var(--carbon-suave);font-size:14px;">Cargando…</p>';
+  elServicios.innerHTML = '';
+  elHistorial.innerHTML = '';
+
+  // Una sola consulta: desde el primer día de hace 5 meses hasta el último de este mes.
+  const desde = formatoFecha(new Date(y, m - 5, 1));
+  const hasta = formatoFecha(new Date(y, m + 1, 0));
+  let turnos = [];
+  try {
+    const snap = await db.collection('turnosDecorNails')
+      .where('fecha', '>=', desde).where('fecha', '<=', hasta).get();
+    snap.forEach(doc => turnos.push({ id: doc.id, ...doc.data() }));
+  } catch (e) {
+    elResumen.innerHTML = '<div class="vacio-admin">No se pudieron cargar las ganancias. Revisá la conexión.</div>';
+    return;
+  }
+
+  const porMes = {};
+  turnos.forEach(t => {
+    const k = t.fecha.slice(0, 7);
+    if (!porMes[k]) porMes[k] = { cobrado: 0, pendiente: 0, pagados: 0, total: 0 };
+    porMes[k].total += 1;
+    if (t.pagado) { porMes[k].cobrado += t.precio; porMes[k].pagados += 1; }
+    else porMes[k].pendiente += t.precio;
+  });
+
+  const actual = porMes[claveMes(y, m)] || { cobrado: 0, pendiente: 0, pagados: 0, total: 0 };
+  elResumen.innerHTML = `
+    <div class="ganancia-principal">
+      <span>Cobrado en el mes</span>
+      <strong>${plata(actual.cobrado)}</strong>
+    </div>
+    <div class="total-dia" style="background:var(--beige-suave);"><span>Falta cobrar</span><span>${plata(actual.pendiente)}</span></div>
+    <p class="nota-ganancias">${actual.pagados} turnos pagados de ${actual.total} reservados.</p>`;
+
+  const servicios = {};
+  turnos.filter(t => t.pagado && t.fecha.startsWith(claveMes(y, m))).forEach(t => {
+    if (!servicios[t.servicio]) servicios[t.servicio] = { cantidad: 0, cobrado: 0 };
+    servicios[t.servicio].cantidad += 1;
+    servicios[t.servicio].cobrado += t.precio;
+  });
+  const filas = Object.entries(servicios).sort((a, b) => b[1].cobrado - a[1].cobrado);
+  elServicios.innerHTML = filas.length
+    ? filas.map(([nombre, v]) => `
+        <div class="fila-ganancia">
+          <span>${nombre} <span class="cantidad">× ${v.cantidad}</span></span>
+          <span>${plata(v.cobrado)}</span>
+        </div>`).join('')
+    : '<div class="vacio-admin">Todavía no hay pagos confirmados este mes.</div>';
+
+  const meses = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(y, m - i, 1);
+    const k = claveMes(d.getFullYear(), d.getMonth());
+    meses.push({ nombre: nombreMes(d.getFullYear(), d.getMonth()), cobrado: (porMes[k] || {}).cobrado || 0 });
+  }
+  const maximo = Math.max(1, ...meses.map(x => x.cobrado));
+  elHistorial.innerHTML = meses.map(x => `
+    <div class="fila-historial">
+      <div class="fila-ganancia"><span>${x.nombre}</span><span>${plata(x.cobrado)}</span></div>
+      <div class="barra"><div class="barra-relleno" style="width:${Math.round(x.cobrado / maximo * 100)}%"></div></div>
+    </div>`).join('');
+}
+
+// ------------------------------------------------------------------
+// Acceso con email y contraseña (Firebase Authentication)
+// ------------------------------------------------------------------
 const elVistaAcceso = document.getElementById('vista-acceso');
 const elPanelAdmin = document.getElementById('panel-admin');
+const elFormAcceso = document.getElementById('form-acceso');
+const elInputEmail = document.getElementById('input-email');
+const elInputClave = document.getElementById('input-clave');
+const elBtnEntrar = document.getElementById('btn-entrar');
+const elErrorAcceso = document.getElementById('error-acceso');
 
-function soloDigitos(s) { return (s || '').replace(/\D/g, ''); }
+function mostrarMensajeAcceso(texto, esError = true) {
+  elErrorAcceso.textContent = texto;
+  elErrorAcceso.classList.toggle('mensaje-ok', !esError);
+  elErrorAcceso.classList.remove('oculto');
+}
 
-function intentarEntrar() {
-  const valor = document.getElementById('input-dni').value;
-  const elError = document.getElementById('error-acceso');
-  if (soloDigitos(valor) === soloDigitos(MARCA.dniAdmin)) {
-    sessionStorage.setItem(CLAVE_SESION, '1');
-    elVistaAcceso.classList.add('oculto');
-    elPanelAdmin.classList.remove('oculto');
-    irAFecha(new Date());
-  } else {
-    elError.classList.remove('oculto');
-    document.getElementById('input-dni').value = '';
+function textoErrorLogin(codigo) {
+  switch (codigo) {
+    case 'auth/invalid-email': return 'Ese email no es válido.';
+    case 'auth/too-many-requests': return 'Demasiados intentos. Esperá unos minutos y probá de nuevo.';
+    case 'auth/network-request-failed': return 'Sin conexión. Revisá internet y probá de nuevo.';
+    default: return 'Email o contraseña incorrectos.';
   }
 }
 
-document.getElementById('btn-entrar').addEventListener('click', intentarEntrar);
-document.getElementById('input-dni').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') intentarEntrar();
-});
-document.getElementById('btn-salir').addEventListener('click', () => {
-  sessionStorage.removeItem(CLAVE_SESION);
+function mostrarAcceso() {
   elPanelAdmin.classList.add('oculto');
   elVistaAcceso.classList.remove('oculto');
+}
+
+elFormAcceso.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = elInputEmail.value.trim();
+  const clave = elInputClave.value;
+  if (!email || !clave) {
+    mostrarMensajeAcceso('Completá el email y la contraseña.');
+    return;
+  }
+  elBtnEntrar.disabled = true;
+  elBtnEntrar.textContent = 'Entrando…';
+  elErrorAcceso.classList.add('oculto');
+  try {
+    await auth.signInWithEmailAndPassword(email, clave);
+    elInputClave.value = '';
+  } catch (err) {
+    mostrarMensajeAcceso(textoErrorLogin(err.code));
+  } finally {
+    elBtnEntrar.disabled = false;
+    elBtnEntrar.textContent = 'Entrar';
+  }
 });
 
-if (sessionStorage.getItem(CLAVE_SESION) === '1') {
+document.getElementById('btn-olvide').addEventListener('click', async () => {
+  const email = elInputEmail.value.trim();
+  if (!email) {
+    mostrarMensajeAcceso('Escribí tu email arriba y tocá de nuevo "Olvidé mi contraseña".');
+    elInputEmail.focus();
+    return;
+  }
+  try {
+    await auth.sendPasswordResetEmail(email);
+  } catch (err) {
+    if (err.code === 'auth/invalid-email' || err.code === 'auth/network-request-failed') {
+      mostrarMensajeAcceso(textoErrorLogin(err.code));
+      return;
+    }
+  }
+  mostrarMensajeAcceso('Si ese email tiene cuenta, te llegó un correo para crear una contraseña nueva.', false);
+});
+
+document.getElementById('btn-salir').addEventListener('click', () => auth.signOut());
+
+// Al entrar (o al volver a abrir el panel con la sesión guardada) se
+// comprueba que la cuenta sea la de Magali: otra cuenta no puede leer los
+// turnos y se cierra sola.
+auth.onAuthStateChanged(async (user) => {
+  if (!user) {
+    mostrarAcceso();
+    return;
+  }
+  try {
+    await db.collection('turnosDecorNails').where('fecha', '==', formatoFecha(new Date())).limit(1).get();
+  } catch (err) {
+    if (err.code === 'permission-denied') {
+      await auth.signOut();
+      mostrarMensajeAcceso('Esta cuenta no tiene acceso al panel.');
+      return;
+    }
+  }
   elVistaAcceso.classList.add('oculto');
+  elErrorAcceso.classList.add('oculto');
   elPanelAdmin.classList.remove('oculto');
   irAFecha(new Date());
-}
+});

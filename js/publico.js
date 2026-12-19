@@ -11,7 +11,8 @@
  * Modelo de datos:
  *  - franjasDecorNails/{fecha}_{hora}   → si existe, esa hora está tomada
  *      { tipo: 'turno'|'bloqueo', turnoId?, esInicio, motivo? }
- *  - turnosDecorNails/{turnoId}         → el turno completo (para el panel)
+ *  - turnosDecorNails/{turnoId}         → el turno completo (solo lo lee Magali:
+ *      tiene el nombre y el WhatsApp de la clienta)
  *  - bloqueosDecorNails/{fecha}         → registro de qué bloqueó Magali
  */
 
@@ -338,29 +339,38 @@ async function reservarTurno(fechaStr, horaInicio, servicio, clienteNombre, clie
       creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
     });
     franjaRefs.forEach((ref, idx) => {
-      tx.set(ref, {
-        tipo: 'turno',
-        turnoId: turnoRef.id,
-        esInicio: idx === 0,
-      });
+      const franja = { tipo: 'turno', turnoId: turnoRef.id, esInicio: idx === 0 };
+      // La primera franja guarda el servicio, para mostrarlo en el link de
+      // cancelación sin leer el turno (que solo lo puede leer Magali).
+      if (idx === 0) franja.servicio = servicio.nombre;
+      tx.set(ref, franja);
     });
   });
   return turnoRef.id;
 }
 
 // ------------------------------------------------------------------
-// Cancelar un turno a partir de su id (usado por el link secreto de
-// cancelación y, del lado del panel, por admin.js con la misma idea)
+// Cancelar un turno a partir de su id (link de cancelación). La página
+// no lee el turno: trabaja con sus franjas, que no tienen datos de la
+// clienta. Las reglas de Firestore solo dejan borrar el turno junto con
+// sus franjas.
 // ------------------------------------------------------------------
-async function cancelarTurnoPorId(turnoId) {
-  const snap = await db.collection('turnosDecorNails').doc(turnoId).get();
-  const turno = snap.exists ? snap.data() : null;
-  const franjasSnap = await db.collection('franjasDecorNails').where('turnoId', '==', turnoId).get();
+async function traerFranjasDelTurno(turnoId) {
+  const snap = await db.collection('franjasDecorNails').where('turnoId', '==', turnoId).get();
+  const franjas = [];
+  snap.forEach(doc => {
+    const [fecha, hora] = doc.id.split('_');
+    franjas.push({ ref: doc.ref, fecha, hora: Number(hora), ...doc.data() });
+  });
+  franjas.sort((a, b) => a.hora - b.hora);
+  return franjas;
+}
+
+async function cancelarTurnoPorId(turnoId, franjas) {
   const batch = db.batch();
-  franjasSnap.forEach(doc => batch.delete(doc.ref));
+  franjas.forEach(f => batch.delete(f.ref));
   batch.delete(db.collection('turnosDecorNails').doc(turnoId));
   await batch.commit();
-  return turno;
 }
 
 // ------------------------------------------------------------------
@@ -421,29 +431,40 @@ async function mostrarPantallaCancelar(turnoId) {
   const elDatos = document.getElementById('cancelar-datos');
   const btnConfirmar = document.getElementById('btn-confirmar-cancelacion');
 
-  const snap = await db.collection('turnosDecorNails').doc(turnoId).get();
-  if (!snap.exists) {
+  let franjas = [];
+  try {
+    franjas = await traerFranjasDelTurno(turnoId);
+  } catch (e) {
+    franjas = [];
+  }
+  if (franjas.length === 0) {
     elTitulo.textContent = 'Este turno ya no existe';
     elDatos.classList.add('oculto');
     btnConfirmar.classList.add('oculto');
     return;
   }
-  const turno = snap.data();
-  const fechaTexto = fechaLegible(fechaDesdeStr(turno.fecha));
-  const horaTexto = `${String(turno.horaInicio).padStart(2,'0')}:00hs`;
+  const primera = franjas[0];
+  const fechaTexto = fechaLegible(fechaDesdeStr(primera.fecha));
+  const horaTexto = `${String(primera.hora).padStart(2,'0')}:00hs`;
 
   elTitulo.textContent = '¿Cancelar este turno?';
   elDatos.classList.remove('oculto');
   elDatos.innerHTML = `
     <dt>Día</dt><dd>${fechaTexto}</dd>
     <dt>Hora</dt><dd>${horaTexto}</dd>
-    <dt>Servicio</dt><dd>${turno.servicio}</dd>
+    ${primera.servicio ? `<dt>Servicio</dt><dd>${primera.servicio}</dd>` : ''}
   `;
   btnConfirmar.classList.remove('oculto');
   btnConfirmar.onclick = async () => {
     btnConfirmar.disabled = true;
     btnConfirmar.textContent = 'Cancelando…';
-    await cancelarTurnoPorId(turnoId);
+    try {
+      await cancelarTurnoPorId(turnoId, franjas);
+    } catch (e) {
+      elTitulo.textContent = 'No se pudo cancelar. Escribile a Magali por WhatsApp.';
+      btnConfirmar.classList.add('oculto');
+      return;
+    }
     elTitulo.textContent = 'Listo, tu turno fue cancelado';
     elDatos.classList.add('oculto');
     btnConfirmar.classList.add('oculto');

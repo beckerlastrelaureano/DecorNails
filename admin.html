@@ -23,10 +23,16 @@
 
   <!-- Portón de acceso -->
   <section id="vista-acceso" class="pantalla-acceso">
-    <p>Ingresá tu DNI para entrar al panel</p>
-    <input type="text" id="input-dni" inputmode="numeric" maxlength="11" placeholder="00.000.000">
-    <button class="boton-primario" id="btn-entrar" type="button" style="margin-top:14px;">Entrar</button>
-    <p class="mensaje-error oculto" id="error-acceso" style="margin-top:12px;">DNI incorrecto.</p>
+    <form id="form-acceso" novalidate>
+      <p>Entrá con tu email y tu contraseña</p>
+      <label class="oculto-visual" for="input-email">Email</label>
+      <input type="email" id="input-email" autocomplete="username" placeholder="Email" required>
+      <label class="oculto-visual" for="input-clave">Contraseña</label>
+      <input type="password" id="input-clave" autocomplete="current-password" placeholder="Contraseña" required style="margin-top:10px;">
+      <button class="boton-primario" id="btn-entrar" type="submit" style="margin-top:14px;">Entrar</button>
+      <p class="mensaje-error oculto" id="error-acceso" role="alert" style="margin-top:12px;"></p>
+      <button class="enlace-olvide" id="btn-olvide" type="button">Olvidé mi contraseña</button>
+    </form>
   </section>
 
   <div id="panel-admin" class="oculto">
@@ -35,6 +41,7 @@
     <button class="tab-admin activa" id="tab-agenda" type="button">Agenda</button>
     <button class="tab-admin" id="tab-hoy" type="button">Turnos de hoy</button>
     <button class="tab-admin" id="tab-pagos" type="button">Pagos</button>
+    <button class="tab-admin" id="tab-ganancias" type="button">Ganancias</button>
   </div>
 
   <!-- AGENDA -->
@@ -75,12 +82,27 @@
     <div id="resumen-pagos"></div>
   </section>
 
+  <!-- GANANCIAS POR MES -->
+  <section id="vista-ganancias" class="oculto">
+    <div class="selector-fecha">
+      <button id="btn-mes-anterior" type="button" aria-label="Mes anterior">‹</button>
+      <h2 class="mes-titulo" id="ganancias-titulo"></h2>
+      <button id="btn-mes-siguiente" type="button" aria-label="Mes siguiente">›</button>
+    </div>
+    <div id="resumen-mes"></div>
+    <h3 class="subtitulo-admin">Cobrado por servicio</h3>
+    <div id="ganancias-servicios"></div>
+    <h3 class="subtitulo-admin">Últimos 6 meses</h3>
+    <div id="ganancias-historial"></div>
+  </section>
+
   </div>
 
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/marca.js"></script>
 <script src="js/admin.js"></script>

@@ -147,9 +147,37 @@ a { color: var(--carbon); }
   border: 1px solid var(--linea);
   border-radius: var(--radio);
   font-family: inherit;
-  font-size: 20px;
-  letter-spacing: 4px;
-  text-align: center;
+  font-size: 16px;
+  text-align: left;
+}
+
+.oculto-visual {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.enlace-olvide {
+  display: inline-block;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 8px;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--carbon-suave);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pantalla-acceso .mensaje-error.mensaje-ok {
+  background: var(--beige-suave, #F3EEE7);
+  border-color: var(--carbon-suave);
+  color: var(--carbon);
 }
 
 .enlace-salir {
@@ -507,7 +535,8 @@ a { color: var(--carbon); }
 
 .tab-admin {
   flex: 1;
-  padding: 11px;
+  min-height: 44px;
+  padding: 8px 4px;
   text-align: center;
   border: 1px solid var(--linea);
   border-radius: var(--radio);
@@ -542,17 +571,102 @@ a { color: var(--carbon); }
 .tarjeta-turno .servicio { color: var(--carbon-suave); font-size: 14px; margin-top: 2px; }
 .tarjeta-turno .cliente { margin-top: 8px; font-size: 14px; }
 
-.check-cobrado {
+.estado-pago {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   margin-top: 10px;
-  font-size: 13.5px;
+}
+
+.pago-confirmar {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--carbon);
+  color: var(--blanco);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pago-confirmar:disabled { opacity: 0.6; cursor: default; }
+
+.pago-ok {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2F6B3F;
+}
+
+.pago-deshacer {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--blanco);
+  font-family: inherit;
+  font-size: 13px;
   color: var(--carbon-suave);
   cursor: pointer;
 }
 
-.check-cobrado input { width: 16px; height: 16px; cursor: pointer; }
+.mes-titulo {
+  flex: 1;
+  text-align: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px;
+}
+
+.ganancia-principal {
+  margin-top: 14px;
+  padding: 18px 16px;
+  border-radius: var(--radio);
+  background: var(--carbon);
+  color: var(--blanco);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ganancia-principal span { font-size: 14px; opacity: 0.85; }
+.ganancia-principal strong { font-size: 32px; }
+
+.nota-ganancias {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--carbon-suave);
+}
+
+.subtitulo-admin {
+  margin: 26px 0 10px;
+  font-size: 16px;
+}
+
+.fila-ganancia {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+
+.fila-ganancia .cantidad { color: var(--carbon-suave); }
+
+.fila-historial { margin-bottom: 6px; }
+
+.barra {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--beige-suave);
+  overflow: hidden;
+}
+
+.barra-relleno {
+  height: 100%;
+  background: var(--carbon);
+}
 
 .tarjeta-turno .acciones {
   margin-top: 10px;

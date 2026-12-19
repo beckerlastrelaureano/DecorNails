@@ -5,28 +5,38 @@ App de reserva de turnos para Decor Nails (Magali Ampudia). Páginas:
 - `index.html` — página principal (landing), la que va en el link de Instagram.
   Muestra la marca y dos caminos: pedir un turno, o entrar como administradora.
 - `reservar.html` — el calendario y el flujo de reserva en sí. Sin login.
-- `admin.html` — panel privado de Magali (Agenda + Turnos de hoy). Pide un DNI
-  de 8 dígitos antes de mostrar nada (ver más abajo).
+- `admin.html` — panel privado de Magali (Agenda, Turnos de hoy, Pagos,
+  Ganancias). Magali entra con email y contraseña (Firebase Authentication).
+  Cada turno tiene un botón "Confirmar pago", que guarda `pagado` y
+  `pagadoEn`. Ganancias suma lo cobrado por mes (según el día del turno),
+  por servicio, y muestra los últimos 6 meses.
 
 ## Antes de subir esto a producción
 
 1. Abrí `js/marca.js` y completá `whatsappSalon` con el número de WhatsApp
-   del salón (ya está cargado: `5492302368174`).
-2. En el mismo archivo, completá `dniAdmin` con el DNI real de Magali (8
-   dígitos, como texto). Mientras diga "COMPLETAR-DNI-ADMIN", nadie va a
-   poder entrar al panel porque ningún DNI real va a coincidir con eso.
-3. Pegá las reglas de Firestore (si todavía no lo hiciste) en Firebase
-   Console → Firestore Database → Reglas.
+   del salón (ya está cargado).
+2. En Firebase Console → Authentication, creá la cuenta de Magali con su
+   email (proveedor "Correo electrónico/contraseña").
+3. En Firebase Console → Firestore Database → Reglas, reemplazá el bloque de
+   Decor Nails por el de `firestore-decornails.rules`, con el email de
+   Magali en lugar de `CORREO_DE_MAGALI`. Ese proyecto de Firebase lo
+   comparten otras apps: no toques el resto de las reglas.
 
-## Sobre el DNI del panel — importante
+Orden recomendado: primero la cuenta, después publicar esta versión de la
+página y enseguida las reglas. Con las reglas nuevas, la versión vieja de la
+página (la del DNI) deja de funcionar.
 
-Es un filtro liviano, no una contraseña de verdad: como todo el código de
-esta página es público (cualquiera puede abrir "Ver código fuente" del
-navegador), el DNI que pongas en `marca.js` técnicamente se puede leer ahí.
-Sirve para que ninguna clienta entre por curiosidad al link de admin, no
-para frenar a alguien que sepa buscarlo a propósito. Para algo más fuerte
-de verdad haría falta un login real (Firebase Authentication), que es un
-cambio más grande — no hace falta por ahora.
+## Seguridad
+
+- Nombre y WhatsApp de las clientas solo los puede leer la cuenta de Magali.
+  Lo controlan las reglas de Firestore, no la página.
+- Sin login se puede: ver qué horas están ocupadas, reservar un turno válido
+  y cancelar un turno con su link (el turno se borra junto con sus horas).
+- Sin login no se puede: listar ni leer turnos, marcar pagos, bloquear horas
+  ni guardar campos que la página no usa.
+- Las reglas se prueban con el emulador de Firestore: reservas de 1 y 2
+  horas, choque de horarios, accesos denegados, panel de Magali y links de
+  cancelación viejos y nuevos.
 
 ## Cómo funciona por dentro
 
@@ -39,14 +49,12 @@ cambio más grande — no hace falta por ahora.
   ocupada aunque el turno ya no exista. Desde el panel (botón "Cancelar
   turno") esto se hace solo.
 - Colección `turnosDecorNails/{turnoId}`: el turno completo (nombre,
-  WhatsApp, servicio, precio). Solo el panel admin lo muestra con detalle;
-  la página pública solo dice "Turno ocupado".
+  WhatsApp, servicio, precio). Solo lo lee Magali desde el panel; la página
+  pública solo dice "Turno ocupado".
+- La primera franja de cada turno guarda también el nombre del servicio,
+  para que el link de cancelación lo muestre sin leer el turno.
 - Cada turno reservado le da a la clienta un link de cancelación propio
   (con el ID del turno como código, imposible de adivinar). Ese link vive
   únicamente en su pantalla de confirmación — no se guarda en ningún otro
   lado, así que si lo pierde, tiene que pedirle a Magali que se lo cancele
   desde el panel.
-- Sin autenticación de ningún tipo (ni para reservar, ni para el panel):
-  las reglas de Firestore quedan abiertas para estas dos colecciones. El
-  DNI del panel y el código del link de cancelación son filtros del lado
-  de la página, no de Firestore.
