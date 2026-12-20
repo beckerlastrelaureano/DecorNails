@@ -794,3 +794,162 @@ a { color: var(--carbon); }
   color: var(--carbon);
 }
 
+
+/* ---------------------------------------------------------------------
+   Panel de Magali: botones delicados y movimiento suave
+   --------------------------------------------------------------------- */
+#panel-admin, #vista-acceso {
+  --suave: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* Pestañas: control segmentado sobre una franja beige */
+#panel-admin .tabs-admin {
+  gap: 4px;
+  padding: 5px;
+  background: var(--beige);
+  border-radius: 18px;
+}
+
+#panel-admin .tab-admin {
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--carbon-suave);
+  transition: background-color 0.3s var(--suave), color 0.3s var(--suave), transform 0.15s var(--suave);
+}
+
+#panel-admin .tab-admin:hover { color: var(--carbon); background: rgba(255, 253, 251, 0.55); }
+
+#panel-admin .tab-admin.activa {
+  background: var(--blanco);
+  color: var(--carbon);
+}
+
+#panel-admin .tab-admin:active { transform: scale(0.96); }
+
+/* Botón principal: carbón, redondo */
+#panel-admin .pago-confirmar,
+#vista-acceso .boton-primario {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background-color 0.25s var(--suave), transform 0.15s var(--suave), opacity 0.2s;
+}
+
+#panel-admin .pago-confirmar:hover,
+#vista-acceso .boton-primario:hover { background: #3A3633; opacity: 1; }
+
+#panel-admin .pago-confirmar:active,
+#vista-acceso .boton-primario:active { transform: scale(0.97); }
+
+/* Botones secundarios: blancos, finos, redondos */
+#panel-admin .pago-deshacer,
+#panel-admin .tarjeta-turno .acciones a,
+#panel-admin .tarjeta-turno .acciones button,
+#panel-admin .panel-servicio .acciones a,
+#panel-admin .panel-servicio .acciones button,
+#panel-admin .acciones-bloqueo button,
+#panel-admin .selector-fecha button {
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--blanco);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--carbon);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.25s var(--suave), border-color 0.25s var(--suave), transform 0.15s var(--suave);
+}
+
+#panel-admin .selector-fecha button { width: 44px; height: 44px; padding: 0; font-size: 18px; }
+
+#panel-admin .pago-deshacer:hover,
+#panel-admin .tarjeta-turno .acciones a:hover,
+#panel-admin .tarjeta-turno .acciones button:hover,
+#panel-admin .panel-servicio .acciones a:hover,
+#panel-admin .panel-servicio .acciones button:hover,
+#panel-admin .acciones-bloqueo button:hover,
+#panel-admin .selector-fecha button:hover {
+  background: var(--beige-suave);
+  border-color: var(--carbon-suave);
+}
+
+#panel-admin .pago-deshacer:active,
+#panel-admin .tarjeta-turno .acciones a:active,
+#panel-admin .tarjeta-turno .acciones button:active,
+#panel-admin .panel-servicio .acciones a:active,
+#panel-admin .panel-servicio .acciones button:active,
+#panel-admin .acciones-bloqueo button:active,
+#panel-admin .selector-fecha button:active { transform: scale(0.96); }
+
+#panel-admin .panel-servicio .acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Cancelar: mismo botón, con el rojo suave de los avisos */
+#panel-admin .tarjeta-turno .acciones button[data-cancelar],
+#panel-admin .panel-servicio .acciones button[data-turno] { color: var(--rojo-aviso); }
+
+#panel-admin .enlace-salir {
+  display: table;
+  margin: 0 0 12px auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  transition: background-color 0.25s var(--suave);
+}
+
+#panel-admin .enlace-salir:hover { background: var(--beige-suave); }
+
+/* Tarjetas y filas: esquinas más suaves */
+#panel-admin .tarjeta-turno,
+#panel-admin .fila-bloqueo,
+#panel-admin .franja { border-radius: 14px; }
+
+#panel-admin .ganancia-principal { border-radius: 18px; }
+#panel-admin .total-dia { border-radius: 14px; }
+
+/* Movimiento: cada pestaña y cada tarjeta entra subiendo apenas */
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes confirmado {
+  0% { opacity: 0; transform: scale(0.92); }
+  60% { opacity: 1; transform: scale(1.03); }
+  100% { transform: none; }
+}
+
+#panel-admin > section:not(.oculto) { animation: aparecer 0.35s var(--suave) both; }
+
+#panel-admin .tarjeta-turno,
+#panel-admin .fila-bloqueo,
+#panel-admin .fila-historial,
+#panel-admin .franja { animation: aparecer 0.4s var(--suave) both; }
+
+#panel-admin .tarjeta-turno:nth-child(2), #panel-admin .fila-bloqueo:nth-child(2), #panel-admin .franja:nth-child(2) { animation-delay: 0.05s; }
+#panel-admin .tarjeta-turno:nth-child(3), #panel-admin .fila-bloqueo:nth-child(3), #panel-admin .franja:nth-child(3) { animation-delay: 0.1s; }
+#panel-admin .tarjeta-turno:nth-child(4), #panel-admin .fila-bloqueo:nth-child(4), #panel-admin .franja:nth-child(4) { animation-delay: 0.15s; }
+#panel-admin .tarjeta-turno:nth-child(n+5), #panel-admin .fila-bloqueo:nth-child(n+5), #panel-admin .franja:nth-child(n+5) { animation-delay: 0.2s; }
+
+#panel-admin .pago-ok { animation: confirmado 0.45s var(--suave) both; }
+
+#panel-admin .barra-relleno { transition: width 0.6s var(--suave); }
+
+@media (prefers-reduced-motion: reduce) {
+  #panel-admin *, #vista-acceso * { animation: none !important; transition: none !important; }
+}

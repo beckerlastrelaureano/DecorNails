@@ -541,6 +541,8 @@ function mensajeEn(el, texto, esError) {
   el.textContent = texto;
   el.classList.toggle('mensaje-ok', !esError);
   el.classList.remove('oculto');
+  // Que el aviso quede a la vista aunque el botón esté al fondo de la pantalla.
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 async function renderizarAjustes() {
