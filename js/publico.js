@@ -478,7 +478,13 @@ const idACancelar = new URLSearchParams(location.search).get('cancelar');
 if (idACancelar) {
   mostrarPantallaCancelar(idACancelar);
 } else {
-  mostrarVista('calendario');
-  renderizarCalendario();
-  aplicarPreciosGuardados(db);
+  // Primero los precios que guardó Magali, así la lista de servicios nunca
+  // muestra los de base. Si tardan más de 4 segundos, sigue con los de base.
+  Promise.race([
+    aplicarPreciosGuardados(db),
+    new Promise(r => setTimeout(r, 4000)),
+  ]).then(() => {
+    mostrarVista('calendario');
+    renderizarCalendario();
+  });
 }
